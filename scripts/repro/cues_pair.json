@@ -1,0 +1,4 @@
+[
+  {"wav": "CLIPS/en_redirect_short.wav", "mode": "wav", "when": "closing"},
+  {"slide": "plate_1_main", "dxy": [-0.20, 0.07], "steps": 24, "when": "held:6", "near": ["plate_1_main", 0.24], "note": "someone pushes the plate away"}
+]

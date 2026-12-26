@@ -1,0 +1,3 @@
+Written 2026-12-23 before the first real run of the side-by-side comparison.
+Two pairs, libero_goal task 1 seed 40, cues_pair.json, run_pair.sh. Order: pair 1 duplex, normal; pair 2 normal, duplex.
+The video shows pair 1 whatever its result; it is replaced only if the recording itself is broken. All four runs are reported.

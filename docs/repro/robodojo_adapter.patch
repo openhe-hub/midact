@@ -1,0 +1,77 @@
+--- a/integrations/xpolicylab/PyRUA_Lean/deploy.py
++++ b/integrations/xpolicylab/PyRUA_Lean/deploy.py
+@@ -343,6 +343,13 @@
+ 
+ 
+ def eval_one_episode(TASK_ENV: Any, model_client: Any) -> None:
++    from XPolicyLab.policy.PyRUA_Lean import sim_side
++
++    if os.environ.get("PD_REPLAY"):
++        from XPolicyLab.policy.PyRUA_Lean import replay
++
++        return replay.run(TASK_ENV)
++    model_client = sim_side.attach(TASK_ENV, model_client)
+     deferred = _defer(TASK_ENV)
+     note = deferred.note if deferred is not None else None
+     model_client.call(func_name="reset")
+--- a/integrations/xpolicylab/PyRUA_Lean/deploy.yml
++++ b/integrations/xpolicylab/PyRUA_Lean/deploy.yml
+@@ -21,11 +21,11 @@
+ # The served model's name; PYRUALEAN_MODEL wins.  The endpoint is PYRUALEAN_BASE_URL.
+ model: null
+ # 100 `python` calls an episode.
+-max_turns: 100
++max_turns: 40
+ # 43200 s: a safety net set far above an episode's length, so the speed of whatever card serves the
+ # model decides no episode (the client does not step the simulator while the policy answers "wait");
+ # the 100 calls / 120 replies and the task's native-action budget end episodes.
+-budget_s: 43200
++budget_s: 900
+ # The qwen transcript layout, thinking off (every request carries chat_template_kwargs
+ # {"enable_thinking": false}); sampling at temperature 0.6, top_p 0.95, top_k 20, 8192 tokens a
+ # reply, at most 120 replies (100 python calls + 20), 20 nudges.  The server runs with
+@@ -34,7 +34,7 @@
+   thinking: false
+   temperature: 0.6
+   max_tokens: 8192
+-  max_replies: 120
++  max_replies: 48
+   nudges: 20
+   request_timeout_s: 3600
+   extra_body:
+--- a/integrations/xpolicylab/PyRUA_Lean/model.py
++++ b/integrations/xpolicylab/PyRUA_Lean/model.py
+@@ -227,6 +227,13 @@
+                 oai_opts["image_transport_format"] = "jpeg" if rel_img_fmt == "jpg" else rel_img_fmt
+             if (api_protocol or "").strip().lower() == "openai_tools":
+                 oai_opts.setdefault("enable_http2", True)
++        from XPolicyLab.policy.PyRUA_Lean import voice_hook
++
++        voice = voice_hook.voice_stream() if duplex else None
++        if voice is not None:
++            import dataclasses
++
++            dcfg = dataclasses.replace(dcfg, enable_bilingual_steering=True)
+         try:
+             result = play_episode(
+                 cell,
+@@ -246,6 +253,7 @@
+                 ),
+                 duplex=duplex,
+                 duplex_config=dcfg,
++                voice_stream=voice,
+             )
+             self.results.append(
+                 {k: result.get(k) for k in ("status", "environment_success", "task", "robot")}
+--- a/integrations/xpolicylab/PyRUA_Lean/setup_eval_env_client.sh
++++ b/integrations/xpolicylab/PyRUA_Lean/setup_eval_env_client.sh
+@@ -43,6 +43,9 @@
+     echo "[CLIENT] simulator client root: ${client_root}"
+ fi
+ 
++# the simulator process has no use for the model key
++unset "${PYRUALEAN_API_KEY_ENV:-_none}"
++
+ bash "${UTILS_DIR}/setup_env_client.sh" \
+     "${UTILS_DIR}" \
+     "${yaml_file}" \
