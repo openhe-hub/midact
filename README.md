@@ -1,229 +1,207 @@
-<div align="center">
+# midact
 
-# PyRUA-Duplex
+midact is a full-duplex robot agent that can be interrupted by voice. A fine-tuned Qwen3.8-27B writes Python
+that moves a robot arm in simulation. The code runs while the model is still writing it, and a spoken
+correction stops the arm mid-motion and makes the model plan again from where the arm is.
 
-### A Skydive-Style Full-Duplex & Streaming RUA Harness
+It is built on [PyRUA and PyRUA-Duplex](https://github.com/DAGroup-PKU/PyRUA-Lean/tree/Duplex) and on the harness
+and released weights of [Fast-RUA](https://github.com/roboterax/Fast-RUA). We did not train the model.
+**This is a derived project. It is not affiliated with or endorsed by the authors of PyRUA or Fast-RUA.**
+The upstream README is kept at [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md).
 
-<p align="center">
-  Yintianrun Zhang<sup>*</sup> · <a href="https://xiwen1.github.io/">Kewei Zhang</a><sup>*</sup> · Wenbo Huang · Guodong Lv · <a href="https://ruiyangsi.github.io/">Ruiyang Si</a> · <a href="https://yeyeah.life/">Ye Huang</a> · <a href="https://gongshukai.github.io/">Shukai Gong</a><br>
-  <a href="https://vme0522.github.io/">Feixiang Ruan</a> · Jiayu Huang · Hao Chen · Yichen Liu · Yufan Deng · <a href="https://zhoudaquan.github.io/homepage.io/index.html">Daquan Zhou<sup>†</sup></a><br>
-  <sub>* Equal contribution · † Corresponding author</sub>
-</p>
+Everything here runs in simulation, with synthetic speech. It has not been tried on a real robot.
 
-<p>
-  <a href="https://dagroup-pku.github.io/pyrua-duplex/"><img src="https://img.shields.io/badge/Blog%20%26%20Project%20Page-PyRUA--Duplex-8C0000.svg" alt="Blog & Project Page"></a> &ensp;
-  <a href="https://arxiv.org/abs/2612.17172"><img src="https://img.shields.io/badge/Base%20model-2612.17172-b31b1b.svg" alt="arXiv 2612.17172"></a> &ensp;
-  <a href="https://pyrua-coder-api.pku-dagroup.com/"><img src="https://img.shields.io/badge/API-PyRUA--Coder%201.0-1f4e8c.svg" alt="PyRUA-Coder 1.0 API"></a> &ensp;
-  <a href="docs/PYRUA_DUPLEX.md"><img src="https://img.shields.io/badge/Docs-Architecture%20%26%20Benchmarks-0ea5e9.svg" alt="Duplex Docs"></a> &ensp;
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a> &ensp;
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?logo=python&logoColor=white" alt="Python 3.10+"></a>
-</p>
+## How it works
 
-<p>
-  <b>Blog &amp; Project Page:</b> <a href="https://dagroup-pku.github.io/pyrua-duplex/">https://dagroup-pku.github.io/pyrua-duplex/</a>
-</p>
+1. **Act while decoding.** The model replies with a Python cell. Each complete statement is executed as soon as it
+   has been streamed, so the arm starts to move before the reply is finished.
+2. **Listen while acting.** An utterance is transcribed by Whisper and sorted by a word list into stop, continue,
+   or new instruction. The simulator checks for an interruption at every control step (50 ms on LIBERO), then
+   brakes and holds.
+3. **Re-plan.** The rest of the reply is cancelled. The next request contains the code that ran, a note that the
+   operator interrupted it, the operator's words, and new camera pictures.
+4. **Continue.** Follow-up instructions run in the same scene and the same conversation.
 
-</div>
+SAM3 finds the objects that the model names. The model runs on vLLM with DFlash2 speculative decoding.
 
-**PyRUA-Duplex** executes Python robot statements while the VLM is still decoding, tracks moving objects from RGB-D + SAM3 (zero privileged target state), and interrupts actions mid-motion when the goal or workspace changes—using the exact same model weights and tools.
+The model was trained on Fast-RUA's prompt, robot functions and tools, which differ from PyRUA's. midact
+therefore leaves everything the model sees as in Fast-RUA and puts the streaming, interruption and voice parts
+of PyRUA-Duplex underneath.
 
-- **Official Coder API (`PyRUA-Coder-1.0`):** **+9.2 pp** SR / **3.20×** faster on LIBERO-MAX (240 pairs), **+13.3 pp** / **2.57×** on RT-Bench (60 pairs), and **100%** (15/15) / **4.37×** faster on moving targets with zero privileged target poses ([observation protocol](docs/PYRUA_DUPLEX.md#observations)).
-- **Frontier LLM APIs (`gpt-6.3-astra`):** **+7.8 pp** SR / **1.88×** faster / **−61%** cost on RT-Bench, **+46.6 pp** on RT-Safety (`0` violations), and **0** HTTP 413 errors across all episodes.
-- **Instant preemption & safety:** **0** wasted steps after mid-motion redirects and **0** workspace violations during active safety pauses.
-- **Cross-simulator speed (RoboDojo):** **1.46×** policy speedup across all 10 core Isaac Sim 5.1 tasks (`121.9 s → 83.6 s`, local `PyRUA-Coder-1.0`).
+| Module in `src/pyrualean/skydive/fastrua/` | Role |
+| --- | --- |
+| `episode.py` | full-duplex episode: streaming, interruption, re-planning, follow-up instructions |
+| `worker.py` | runs a cell statement by statement in Fast-RUA's sandboxed worker |
+| `sim_server.py` | LIBERO server: braking, changing goals, scripted disturbances, recording |
+| `dojo.py` | the same episode for RoboDojo's two-arm robot |
+| `play.py` | command line for one LIBERO episode with timed utterances |
 
-[Blog & Project Page](https://dagroup-pku.github.io/pyrua-duplex/) · [Real robot videos](https://dagroup-pku.github.io/pyrua-duplex/#real) · [Benchmarks](#simulation-benchmark-results) · [Quick start](#quick-start) · [Citation](#citation)
+## What we added to upstream
 
----
+- The adapter above, which connects PyRUA-Duplex to Fast-RUA's harness and a locally served open model.
+- A speech service (Whisper and a word list), because upstream names an intent classifier but ships none.
+- Resuming after a spoken "stop".
+- Voice control for RoboDojo's `stack_blocks`.
+- Scripts for serving, recording, latency tests, re-rendering and video ([`scripts/fastrua`](scripts/fastrua)), and the
+  tools of an earlier round on the unmodified upstream command line ([`scripts/repro`](scripts/repro)).
+- A fix in `src/pyrualean/play.py`: `--duplex --api-protocol openai_tools` stopped at start-up because two transport
+  settings were passed twice.
 
-## Side-by-Side Simulation Demos
+The rest of `src/`, `install/`, `serve/`, `eval/`, `benchmarks/`, `integrations/` and `tests/` is upstream's code. The Python
+package keeps its upstream name, `pyrualean`.
 
-**Left** · PyRUA Coder Harness &nbsp;|&nbsp; **Right** · PyRUA-Duplex+Coder
+## Installation
 
-<table>
-<tr>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_libero_max_receptacle_relocation.gif" width="100%" alt="LIBERO-MAX Receptacle Relocation"><br>
-  <b>Receptacle Relocated Mid-Task</b><br>
-  <sub>Release <b>FAIL</b> (54.5s) · Duplex <b>PASS</b> (<b>16.2s · 3.37×</b>)</sub>
-</td>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_2b_moving_target.gif" width="100%" alt="RGB-D Visual Servo on Moving Target"><br>
-  <b>RGB-D Visual Servo (5.7 cm Slide)</b><br>
-  <sub>Tracks without extra LLM turn · <b>8.38s</b> vs 28.28s (<b>3.37×</b>)</sub>
-</td>
-</tr>
-<tr>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_2a_midflight_redirect.gif" width="100%" alt="Mid-Flight Goal Redirect"><br>
-  <b>Mid-Flight Goal Redirect (0.2 ms Preemption)</b><br>
-  <sub>0 vs 19 wasted steps · <b>10.56s</b> vs 16.85s</sub>
-</td>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_robodojo_conveyor_l1.gif" width="100%" alt="RoboDojo Conveyor Pick"><br>
-  <b>RoboDojo · Moving Conveyor Pick</b><br>
-  <sub><b>51.4s</b> vs 128.3s (<b>2.50× faster</b>)</sub>
-</td>
-</tr>
-</table>
+We used one Linux server with two 48 GB NVIDIA L40S cards. The model takes about 39–41 GB on each card.
 
-<details>
-<summary><b>More side-by-side replays</b> (6 more demos: Target Relocation, Camera Shift, Safety Halt, RoboDojo &amp; LIBERO)</summary>
-<br>
-<table>
-<tr>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_libero_max_target_relocation.gif" width="100%" alt="LIBERO-MAX Target Relocation"><br>
-  <b>Target Relocated +12 cm</b> · <sub>FAIL (43.1s) vs <b>PASS (15.6s · 2.77×)</b></sub>
-</td>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_libero_max_camera_shift.gif" width="100%" alt="LIBERO-MAX Camera Shift"><br>
-  <b>Camera Viewpoint Shift (+18°)</b> · <sub>FAIL (48.1s) vs <b>PASS (26.6s · 1.81×)</b></sub>
-</td>
-</tr>
-<tr>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_robodojo_stack_blocks_l2.gif" width="100%" alt="RoboDojo Stack Blocks"><br>
-  <b>RoboDojo · Stack Three Blocks</b> · <sub><b>41.6s</b> vs 61.9s (<b>1.49×</b>)</sub>
-</td>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_robodojo_cover_blocks_l2.gif" width="100%" alt="RoboDojo Cover Blocks"><br>
-  <b>RoboDojo · Cover Blocks</b> · <sub><b>67.1s</b> vs 122.1s (<b>1.82×</b>)</sub>
-</td>
-</tr>
-<tr>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_1_libero_speed_race.gif" width="100%" alt="LIBERO Speed Race"><br>
-  <b>LIBERO · Static Speed Race</b> · <sub><b>8.84s</b> vs 12.04s (<b>1.36×</b> · TTFA <b>2.15×</b>)</sub>
-</td>
-<td align="center" valign="top" width="50%">
-  <img src="assets/duplex/demo_2c_safety_hazard.gif" width="100%" alt="Workspace Safety Halt"><br>
-  <b><code>ReleaseGate</code> Safety Halt</b> · <sub><b>0</b> vs 28 action steps during pause</sub>
-</td>
-</tr>
-</table>
-</details>
-
----
-
-## Architecture Overview
-
-Implemented under [`src/pyrualean/skydive/`](src/pyrualean/skydive/) ([full architecture docs](docs/PYRUA_DUPLEX.md)):
-
-<p align="center">
-  <a href="assets/duplex/architecture_timeline.svg"><img src="assets/duplex/architecture_timeline.svg" width="100%" alt="Execution and interruption timeline comparing PyRUA Coder Harness and PyRUA-Duplex+Coder."></a>
-</p>
-
-| Layer | Modules | Role |
-| :--- | :--- | :--- |
-| **Streaming Execution** | `duplex_runtime.py`, `stream_parser.py` | Parses SSE tokens incrementally and dispatches complete robot statements during decoding. |
-| **Speculative Perception** | `perception.py` | Prefetches SAM3 `locate`/`segment` calls mid-stream (`97.8%` LIBERO hit rate) with lazy vision. |
-| **In-Flight Reflexes** | `reflex.py`, `hooks.py`, `frame_diff.py` | Non-privileged RGB-D visual servo, carry-aware scene-change detection, slip recovery, and micro-chunking. |
-| **Preemption & Safety** | `safety.py`, `reflex.py` | Instant `SteeringChannel` interruption, RGB-D hand-intrusion halt (`0 mm/s`), and `ReleaseGate` auto-resume. |
-| **Pipelining, Voice & KV** | `streaming_prompts.py`, `voice.py`, `kv_window.py` | Move-first streaming, EN/ZH voice steering, and append-only hysteresis KV windowing. |
-
----
-
-## Simulation Benchmark Results
-
-All comparisons are paired under identical model weights, tools, and task layouts ([full protocols & archived local/API JSONL](docs/PYRUA_DUPLEX.md) · [`docs/benchmarks/`](docs/benchmarks/)).
-
-### API Benchmark Overview (Official Coder API & Frontier LLM APIs)
-
-<p align="center">
-  <img src="assets/duplex/api_radar_overview.svg" width="100%" alt="Radar chart showing PyRUA-Duplex full-envelope gains over baseline harnesses on Official Coder API (PyRUA-Coder-1.0) and Frontier LLM APIs (gpt-6.3-astra)">
-</p>
-
-### Official Coder API (`PyRUA-Coder-1.0`) Results
-
-<p align="center">
-  <img src="assets/duplex/hosted_coder_api_results.svg" width="100%" alt="PyRUA-Duplex vs. PyRUA Coder Harness on Official Coder API (PyRUA-Coder-1.0)">
-</p>
-
-<details>
-<summary><b>Additional latency &amp; real-time control metrics</b> (TTFT, reaction latency, per-turn wait, zero wasted/hazard steps)</summary>
-<br>
-
-| Metric | PyRUA Coder Harness | **PyRUA-Duplex (`hosted_api`)** | Gain |
-| :--- | ---: | ---: | ---: |
-| **TTFT** · streaming first token (`RT-Bench n=60`) | *(turn-based blocking)* | **1.77 s** (`1.41 s` moving target) | Live streaming |
-| **Event Reaction Latency** · median (`RT-Bench n=43`) | 8.11 s | **2.73 s** (`2.13 s` moving / `3.10 s` redirect) | **2.97×** |
-| **Per-Turn LLM Wait** · median (`LIBERO-MAX n=240`) | 10.36 s / turn | **3.24 s / turn** (+2.17 s/ep overlap) | **3.20×** |
-| **Wasted Steps After Redirect** (`RT-Bench n=15`) | 17.1 steps | **0.0 steps** | **−100%** |
-| **Hazard Violations During Pause** (`RT-Bench n=15`) | 12.2 steps | **0.0 steps** | **−100%** |
-
-<sub>Full 8-event / 4-suite breakdowns: [`docs/PYRUA_DUPLEX.md`](docs/PYRUA_DUPLEX.md#35-official-hosted-api-pyrua-coder-10-600-paired-episodes) · [`docs/benchmarks/`](docs/benchmarks/).</sub>
-</details>
-
-### Frontier LLM APIs (`gpt-6.3-astra`) Results
-
-<p align="center">
-  <img src="assets/duplex/frontier_astra_results.svg" width="100%" alt="PyRUA-Duplex vs. The Original PyRUA-Lean Harness on Frontier LLM API (gpt-6.3-astra)">
-</p>
-
-<sub>Not in chart: **RT-Safety** cuts violations from `11.7` to **`0`**; full Duplex on **LIBERO-PRO Static** reaches **`92.1%` vs. `91.7%`** (**`0` vs. `6` HTTP 413**).</sub>
-
-### Cross-Simulator · RoboDojo Core (Isaac Sim 5.1)
-
-Paired local `PyRUA-Coder-1.0` evaluation across **10 tasks × 10 layouts** (100 pairs): **81/100 vs. 79/100** solved in budget, mean policy time **83.6 s vs. 121.9 s** (**1.46×** policy · **1.36×** E2E, faster on all 10/10 tasks). Local ckpt LIBERO/RT-Bench archives are in [`docs/PYRUA_DUPLEX.md`](docs/PYRUA_DUPLEX.md).
-
----
-
-## Quick Start
-
-[Set up LIBERO & SAM3](docs/GETTING_STARTED.md#setup), then run with the [Official PyRUA-Coder API](https://pyrua-coder-api.pku-dagroup.com/) (auto-enables `hosted_api`):
+Everything lives in one work folder, with this repository in `duplex/`:
 
 ```bash
-source envs/libero/pyrua-libero.env
-pyrualean play --robot libero_xpl --suite libero_goal --task 0 --seed 40 \
-  --base-url https://pyrua-coder-api.pku-dagroup.com/v1 --api-key-env PYRUA_CODER_API_KEY \
-  --out runs/duplex-demo --duplex
+export FR=/path/to/work-folder; mkdir -p "$FR/weights"; cd "$FR"
+git clone https://github.com/openhe-hub/midact.git duplex
+git clone https://github.com/roboterax/Fast-RUA.git
+git -C Fast-RUA checkout e1833be87b76a24d3c88aa76b9a32e22a8a583f8
+cp duplex/scripts/fastrua/genv.example.sh genv.sh      # then set the two paths in its first export line
 ```
 
-Or with **Frontier LLM APIs** (e.g., `gpt-6.3-astra`; auto-enables `astra_eval`):
+Put these into `weights/`:
+
+| Path | Source |
+| --- | --- |
+| `Fast-RUA-27B-RL/` | [Haodong082399/Fast-RUA-27B-RL](https://huggingface.co/Haodong082399/Fast-RUA-27B-RL), revision `5b1079a2` |
+| `Qwen3.8-27B-DFlash2/` | [incoai/Qwen3.8-27B-DFlash2](https://huggingface.co/incoai/Qwen3.8-27B-DFlash2) |
+| `sam3.pt` | [facebook/sam3](https://huggingface.co/facebook/sam3); access must be requested from Meta |
+| `fwhisper/` | [whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) in faster-whisper (CTranslate2) format |
+
+Then create the environments for the model server, the harness, LIBERO and, if wanted, RoboDojo and Blender. The
+commands and pinned versions are in [docs/repro/FASTRUA_SETUP.md](docs/repro/FASTRUA_SETUP.md) (in Chinese). They are the
+steps we took on one machine. We have not repeated them from scratch as one script.
+
+RoboDojo needs NVIDIA Isaac Sim. Read its licence first. The scripts run only if you set `OMNI_KIT_ACCEPT_EULA=YES`.
+
+## Quick start
+
+The spoken lines are made with macOS `say`; any 16 kHz mono WAV files with the same names work too.
+
+```bash
+bash scripts/fastrua/make_clips.sh clips               # on a Mac; copy clips/ to $FR/duplex/clips
+```
+
+On the server, in the work folder:
+
+```bash
+S=duplex/scripts/fastrua
+bash $S/dry_run.sh                                     # adapter and simulator only, with fixed replies
+GPU_MEM_UTIL=0.75 bash $S/serve.sh vllm dflash         # about a minute; ready when 127.0.0.1:18080/v1/models answers
+bash $S/serve.sh sam3 1
+bash $S/serve.sh asr
+bash $S/record.sh voice_01                             # one episode, written to runs/demo/voice_01
+python3 $S/show_run.py runs/demo/voice_01              # what happened, as text
+bash $S/render_demo.sh runs/demo/voice_01 runs/demo/voice_01/video.mp4
+```
+
+Stop the services:
+
+```bash
+for s in vllm sam3 asr; do bash $S/serve.sh stop $s; done
+```
+
+The services listen on 127.0.0.1 only. Logs are in `logs/`, process ids in `run/`. What is said, and when, is set in
+`cues_*.json`; the format is described in `play.py`. RoboDojo episodes are started with `robodojo/run.sh` and need
+less memory for the model; the settings are in [docs/repro/FASTRUA.md](docs/repro/FASTRUA.md).
+
+The upstream command line still works with other models, inside upstream's LIBERO environment:
 
 ```bash
 pyrualean play --robot libero_xpl --suite libero_goal --task 0 --seed 40 \
-  --model gpt-6.3-astra --api-protocol openai_tools --reasoning-effort high \
-  --base-url "$OPENAI_BASE_URL" --api-key-env OPENAI_API_KEY \
-  --out runs/duplex-astra --duplex
+  --model "$MODEL" --base-url "$BASE_URL" --api-key-env MODEL_API_KEY --out runs/upstream --duplex
 ```
 
-[Live steering](docs/GETTING_STARTED.md#live-steering) · [Benchmarks](docs/GETTING_STARTED.md#benchmarks) · [Tests](docs/GETTING_STARTED.md#tests)
+Tests, without a simulator or a model:
 
----
-
-## Contributors & Acknowledgment
-
-Duplex code and docs by [Yintianrun Zhang (@ytr-zhang)](https://github.com/ytr-zhang), [Kewei Zhang (@xiwen1)](https://github.com/xiwen1) and [Wenbo Huang (@hwbhwbhwb)](https://github.com/hwbhwbhwb) ([full author list](https://dagroup-pku.github.io/pyrua-duplex/#top)). Built on [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B), [SAM3](https://github.com/facebookresearch/sam3), [RPent](https://github.com/RLinf/RPent), and [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab). Licensed under [Apache 2.0](LICENSE) ([NOTICE](NOTICE)).
-
-## Citation
-
-```bibtex
-@misc{zhang2026pyruaduplex,
-  title  = {{PyRUA-Duplex}},
-  author = {Zhang, Yintianrun and Zhang, Kewei and Huang, Wenbo and Lv, Guodong and
-            Si, Ruiyang and Huang, Ye and Gong, Shukai and Ruan, Feixiang and
-            Huang, Jiayu and Chen, Hao and Liu, Yichen and Deng, Yufan and Zhou, Daquan},
-  year   = {2026},
-  note   = {Research preview, DAGroup, Peking University},
-  url    = {https://dagroup-pku.github.io/pyrua-duplex/}
-}
-
-@article{pyruacoder2026,
-  title   = {{PyRUA-Coder} 1.0: Towards a Real-Time Open-World Robot-Use Agent},
-  author  = {Si, Ruiyang and Lv, Guodong and Huang, Jiayu and Wang, Haoqing and
-             Zhang, Xiaoyi and Zhang, Kewei and Ruan, Feixiang and Zhang, Yintianrun and
-             Deng, Yufan and Liu, Yichen and Huang, Xu and Huang, Ye and Zhang, Yihao and
-             Chen, Hao and Gong, Shukai and Wang, Duomin and Feng, Haiwen and
-             Li, Xiuyu and Dong, Zhen and Zhou, Daquan},
-  journal = {arXiv preprint arXiv:2612.17172},
-  year    = {2026}
-}
+```bash
+python3.11 -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev,xpolicylab]'
+PYTHONPATH=/path/to/Fast-RUA/harness/src python -m pytest -q     # without Fast-RUA, the 5 import tests of the adapter fail
 ```
 
-## Community
+## What we tried
 
-<p align="center">
-  <img src="assets/wechat-group.jpg" width="220" alt="PyRUA community WeChat group">
-</p>
+These are small numbers of demonstration runs, mostly one scene and one seed. They are not success rates.
+All runs are listed in [docs/repro/FASTRUA.md](docs/repro/FASTRUA.md) (in Chinese).
+
+**LIBERO** (`libero_goal` task 1, seed 40)
+
+| Test | Runs | Result |
+| --- | --- | --- |
+| One interruption, then a follow-up task | 6 (1 typed, 5 spoken) | every instruction completed in all 6 |
+| Two changes of mind | 4 | the final two instructions completed in all 4 |
+| Three tasks with disturbances, "stop" and "continue" | 6 | all three completed in turn in 2 |
+| Smoke test with Fast-RUA's own evaluation, 10 fixed tasks | 1 each | 10 of 10 |
+
+In the five spoken runs of the first test the arm was at rest 0.55–0.57 s after the end of the sentence, and the first
+new motion came after 2.06–3.62 s.
+
+The same model with and without full duplex, two pairs, seconds after the end of the sentence:
+
+| | Control steps still spent on the old plan | First new motion | Task done |
+| --- | --- | --- | --- |
+| Full duplex | 11, 12 | 2.22, 2.08 | 7.31, 7.92 |
+| Turn by turn | 27, 24 | 5.22, 4.93 | 11.13, 10.54 |
+
+**RoboDojo** (`stack_blocks`, two ARX X5 arms, seed 2, layout 0): three complete runs. All three stacked the blocks, one
+in the spoken order.
+
+**Latency** of a complete reply, median, one request at a time:
+
+| | With DFlash2 | Without |
+| --- | --- | --- |
+| Start of an episode (22 requests) | 1.25 s | 2.94 s |
+| Long context (20 requests) | 1.58 s | 4.02 s |
+
+## Known limitations
+
+- **Later work can undo earlier work.** In the first test the bowl was no longer on the plate at the end in 3 of 6 runs.
+  After two changes of mind the bowl was no longer on the cabinet in 2 of 4. In the three-task test, 4 of 6 runs did
+  not finish, 1 finished each task but undid the first two, and 1 ended with all three in place.
+- **Spoken order on RoboDojo was followed in 1 of 3 complete runs.** In the other two the operator asked for the wooden
+  block on top and the white one ended there. RoboDojo's own check does not look at the order. Two further starts
+  were void (out of GPU memory; model server not running).
+- **The simulation stands still while the model thinks.** A real scene would not. Isaac Sim also ran at about a quarter of
+  real time.
+- **Speech is synthetic and its timing is scripted.** There is no microphone input or end-of-speech detection.
+- **Intent comes from a word list.** Phrases outside it are treated as a new instruction. The Fast-RUA setup is
+  English only.
+- **"Stop" and "continue" are our rules**, not something the model learned.
+- **Disturbances are scripted** (a pushed plate, a dropped box). The model is not told about them.
+- **Goals are checked more strictly than in LIBERO, and matched by words.** A spoken instruction is mapped to the LIBERO
+  goal with the most similar wording, so an instruction without a matching goal cannot be judged.
+- Each instruction gets a new budget of 300 control steps; the three-task test used 600 (300 in its first run).
+
+## Credits and licences
+
+The code in this repository is under the [Apache License 2.0](LICENSE), like upstream. [NOTICE](NOTICE) lists the
+adapted code and the changed upstream files. No model weights, simulator assets or videos of our runs are included.
+Except for the first row and the adapted code named in NOTICE, the components below are installed separately under
+their own terms. Licences were read at the linked sources on 26 December 2026.
+
+| Component | Used for | Licence |
+| --- | --- | --- |
+| [PyRUA / PyRUA-Duplex](https://github.com/DAGroup-PKU/PyRUA-Lean/tree/Duplex) | the base of this repository; streaming, interruption, voice channel | Apache 2.0 |
+| [Fast-RUA](https://github.com/roboterax/Fast-RUA) | harness, prompt and tools of the model; serving scripts | Apache 2.0 |
+| [Fast-RUA-27B-RL](https://huggingface.co/Haodong082399/Fast-RUA-27B-RL) | the fine-tuned weights, trained and released by the Fast-RUA authors | Apache 2.0 |
+| [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | base model of those weights | Apache 2.0 |
+| [Qwen3.8-27B-DFlash2](https://huggingface.co/incoai/Qwen3.8-27B-DFlash2) ([code](https://github.com/z-lab/dflash)) | draft model for speculative decoding | weights Apache 2.0, code MIT |
+| [SAM3](https://github.com/facebookresearch/sam3) ([RLinf's fork](https://github.com/RLinf/sam3)) | finding objects | Meta's [SAM License](https://github.com/facebookresearch/sam3/blob/main/LICENSE); access to the weights must be requested |
+| [Whisper](https://github.com/openai/whisper), [large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | speech recognition | MIT |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | running Whisper | MIT |
+| [vLLM](https://github.com/vllm-project/vllm) | model server | Apache 2.0 |
+| [LIBERO](https://github.com/Lifelong-Robot-Learning/LIBERO), [LIBERO-PRO](https://github.com/RLinf/LIBERO-PRO) | simulated tasks | MIT; the [asset download](https://huggingface.co/datasets/RLinf/LIBERO-PRO-assets) states no licence of its own |
+| [MuJoCo](https://github.com/google-deepmind/mujoco) | physics for LIBERO | Apache 2.0 |
+| [RoboDojo](https://github.com/RoboDojo-Benchmark/RoboDojo) | two-arm tasks | code MIT, [assets](https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo) Apache 2.0 |
+| [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) | policy interface of RoboDojo | Apache 2.0 |
+| [Isaac Sim 5.1](https://pypi.org/project/isaacsim/5.1.0/) | simulator for RoboDojo | the pip package we used is marked NVIDIA Proprietary Software; the [source repository](https://github.com/isaac-sim/IsaacSim) is Apache 2.0, with separate NVIDIA terms for Omniverse Kit and assets |
+| [Blender](https://pypi.org/project/bpy/) (`bpy`) | optional re-rendering of recordings | GPL 3.0 |
+
+If you use this work, please cite PyRUA-Duplex and PyRUA-Coder ([BibTeX](docs/UPSTREAM_README.md#citation)) and
+[Fast-RUA](https://arxiv.org/abs/2612.06021).

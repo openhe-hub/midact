@@ -1,3 +1,35 @@
+midact
+Copyright 2026 midact contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+midact is derived from PyRUA-Lean, branch Duplex, commit e5b83b2c1d096893a8d79ffa39f1c30038a8143e
+(https://github.com/DAGroup-PKU/PyRUA-Lean).  It is not affiliated with or endorsed by the PyRUA authors.
+The upstream notice is reproduced unchanged at the end of this file.
+
+Upstream files changed by midact (December 2026):
+  - src/pyrualean/play.py: the duplex loop no longer receives its transport settings twice.
+  - pyproject.toml: project links.
+  - README.md: replaced; the upstream text is docs/UPSTREAM_README.md, with its relative links adjusted.
+  - NOTICE: this part was added.
+Added by midact: src/pyrualean/skydive/fastrua/, scripts/, docs/repro/, docs/UPSTREAM_README.md.
+
+Code adapted from other projects, in the files added by midact:
+  - Fast-RUA (https://github.com/roboterax/Fast-RUA, commit e1833be87b76a24d3c88aa76b9a32e22a8a583f8),
+    Copyright 2026 RobotEra Team, Apache License 2.0.  src/pyrualean/skydive/fastrua/{worker,episode,sim_server,
+    dojo}.py extend its harness classes and adapt parts of their methods; scripts/fastrua/ calls its serving and
+    evaluation scripts; scripts/fastrua/robodojo/install.sh and link.sh prepare RoboDojo for its policy.
+    Fast-RUA's harness is itself adapted from HexaShell (https://github.com/HexaFuture/HexaShell), Apache License
+    2.0; its harness/NOTICE lists further sources.  Fast-RUA is installed separately and not included here.
+  - RoboDojo (https://github.com/RoboDojo-Benchmark/RoboDojo), MIT License: scripts/fastrua/robodojo/install.sh
+    follows the steps of its scripts/install.sh.
+
+Installed separately and not redistributed here: the Fast-RUA-27B-RL weights (trained and released by the Fast-RUA
+authors, Apache License 2.0), Qwen3.8-27B-DFlash2 (Apache License 2.0), Whisper and faster-whisper (MIT License),
+vLLM (Apache License 2.0), SAM3 (SAM License), NVIDIA Isaac Sim (NVIDIA's terms) and Blender (GPL 3.0).
+
+------------------------------------------------------------------------------------------------------------
+
 PyRUA-Lean (Coder branch)
 Copyright 2026 PyRUA-Lean Contributors
 
