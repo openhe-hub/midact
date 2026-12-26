@@ -6,7 +6,7 @@
 #
 #     https://www.apache.org/licenses/LICENSE-2.0
 #
-# Modified by the midact contributors, 2026-12: the duplex loop no longer receives its transport settings twice.
+# Modified by the my-skydive-robo contributors, 2026-12: the duplex loop no longer receives its transport settings twice.
 
 """Drive one episode: boot the robot's host, build the prompt, run the agent loop, judge, record.
 

@@ -1,20 +1,20 @@
-midact
-Copyright 2026 midact contributors
+my-skydive-robo
+Copyright 2026 my-skydive-robo contributors
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-midact is derived from PyRUA-Lean, branch Duplex, commit e5b83b2c1d096893a8d79ffa39f1c30038a8143e
+my-skydive-robo is derived from PyRUA-Lean, branch Duplex, commit e5b83b2c1d096893a8d79ffa39f1c30038a8143e
 (https://github.com/DAGroup-PKU/PyRUA-Lean).  It is not affiliated with or endorsed by the PyRUA authors.
 The upstream notice is reproduced unchanged at the end of this file.
 
-Upstream files changed by midact (December 2026):
+Upstream files changed by my-skydive-robo (December 2026):
   - src/pyrualean/play.py: the duplex loop no longer receives its transport settings twice.
   - pyproject.toml: project links.
   - README.md: replaced; the upstream text is docs/UPSTREAM_README.md, with its relative links adjusted.
   - NOTICE: this part was added.
-Added by midact: src/pyrualean/skydive/fastrua/, scripts/, docs/repro/, docs/UPSTREAM_README.md.
+Added by my-skydive-robo: src/pyrualean/skydive/fastrua/, scripts/, docs/repro/, docs/UPSTREAM_README.md.
 
-Code adapted from other projects, in the files added by midact:
+Code adapted from other projects, in the files added by my-skydive-robo:
   - Fast-RUA (https://github.com/roboterax/Fast-RUA, commit e1833be87b76a24d3c88aa76b9a32e22a8a583f8),
     Copyright 2026 RobotEra Team, Apache License 2.0.  src/pyrualean/skydive/fastrua/{worker,episode,sim_server,
     dojo}.py extend its harness classes and adapt parts of their methods; scripts/fastrua/ calls its serving and

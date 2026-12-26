@@ -31,9 +31,9 @@ xpolicylab = ["websockets>=13", "msgpack-numpy"]
 dev = ["build>=1.2", "pytest>=8.0", "ruff>=0.8", "opencv-python==4.11.0.86"]
 
 [project.urls]
-# changed by midact: this is a derived project, upstream is not the place for its issues
-Repository = "https://github.com/openhe-hub/midact"
-Issues = "https://github.com/openhe-hub/midact/issues"
+# changed by my-skydive-robo: this is a derived project, upstream is not the place for its issues
+Repository = "https://github.com/openhe-hub/my-skydive-robo"
+Issues = "https://github.com/openhe-hub/my-skydive-robo/issues"
 Upstream = "https://github.com/DAGroup-PKU/PyRUA-Lean/tree/Duplex"
 
 [project.scripts]

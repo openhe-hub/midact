@@ -1,5 +1,5 @@
 > This is the README of [PyRUA-Duplex](https://github.com/DAGroup-PKU/PyRUA-Lean/tree/Duplex) at commit `e5b83b2`, kept for reference.
-> Only its relative links were changed. midact is a derived project; its own README is [here](../README.md).
+> Only its relative links were changed. my-skydive-robo is a derived project; its own README is [here](../README.md).
 
 <div align="center">
 

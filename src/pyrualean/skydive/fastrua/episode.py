@@ -1,4 +1,4 @@
-# Copyright 2026 midact contributors.  Licensed under the Apache License, Version 2.0 (see LICENSE).
+# Copyright 2026 my-skydive-robo contributors.  Licensed under the Apache License, Version 2.0 (see LICENSE).
 # Extends and adapts rua_harness/runtime/episode.py and benches/session.py of Fast-RUA (https://github.com/roboterax/Fast-RUA),
 # Copyright 2026 RobotEra Team, Apache License 2.0; changed as described below and in NOTICE.
 """A full-duplex episode on Fast-RUA's harness: streamed statements, interruptions, new instructions.

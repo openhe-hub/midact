@@ -1,6 +1,6 @@
-# midact
+# my-skydive-robo
 
-midact is a full-duplex robot agent that can be interrupted by voice. A fine-tuned Qwen3.8-27B writes Python
+my-skydive-robo is a full-duplex robot agent that can be interrupted by voice. A fine-tuned Qwen3.8-27B writes Python
 that moves a robot arm in simulation. The code runs while the model is still writing it, and a spoken
 correction stops the arm mid-motion and makes the model plan again from where the arm is.
 
@@ -24,7 +24,7 @@ Everything here runs in simulation, with synthetic speech. It has not been tried
 
 SAM3 finds the objects that the model names. The model runs on vLLM with DFlash2 speculative decoding.
 
-The model was trained on Fast-RUA's prompt, robot functions and tools, which differ from PyRUA's. midact
+The model was trained on Fast-RUA's prompt, robot functions and tools, which differ from PyRUA's. my-skydive-robo
 therefore leaves everything the model sees as in Fast-RUA and puts the streaming, interruption and voice parts
 of PyRUA-Duplex underneath.
 
@@ -58,7 +58,7 @@ Everything lives in one work folder, with this repository in `duplex/`:
 
 ```bash
 export FR=/path/to/work-folder; mkdir -p "$FR/weights"; cd "$FR"
-git clone https://github.com/openhe-hub/midact.git duplex
+git clone https://github.com/openhe-hub/my-skydive-robo.git duplex
 git clone https://github.com/roboterax/Fast-RUA.git
 git -C Fast-RUA checkout e1833be87b76a24d3c88aa76b9a32e22a8a583f8
 cp duplex/scripts/fastrua/genv.example.sh genv.sh      # then set the two paths in its first export line
