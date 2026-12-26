@@ -1,0 +1,4 @@
+[
+  {"lift": ["any", 0.003], "clips": {"block_12_3": "CLIPS/top_black.wav", "block_15_2": "CLIPS/top_wood.wav", "block_18_1": "CLIPS/top_white.wav"}},
+  {"lift": ["other", 0.03], "wav": "CLIPS/good.wav"}
+]

@@ -1,0 +1,10 @@
+[
+  {"wav": "CLIPS/redirect_plate.wav", "mode": "redirect", "when": "holding:6", "delay_s": 0.6},
+  {"slide": "plate_1_main", "dxy": [0.055, 0.065], "steps": 24, "when": "holding:6", "near": ["plate_1_main", 0.22], "note": "the plate is pushed away"},
+  {"wav": "CLIPS/next_cheese.wav", "mode": "next", "when": "done:1", "delay_s": 0.8},
+  {"slip": "cream_cheese_1_main", "steps": 10, "when": "holding:3", "lift": ["cream_cheese_1_main", 0.06], "note": "the box is knocked out of the gripper"},
+  {"wav": "CLIPS/good.wav", "mode": "redirect", "when": "holding:3", "lift": ["cream_cheese_1_main", 0.05]},
+  {"wav": "CLIPS/next_bottle.wav", "mode": "next", "when": "done:2", "delay_s": 0.8},
+  {"wav": "CLIPS/stop.wav", "mode": "redirect", "when": "holding:4", "lift": ["wine_bottle_1_main", 0.08]},
+  {"wav": "CLIPS/go_on.wav", "mode": "redirect", "when": "now", "delay_s": 2.5}
+]

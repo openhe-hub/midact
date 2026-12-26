@@ -1,0 +1,4 @@
+[
+  {"wav": "CLIPS/redirect_plate.wav", "mode": "redirect", "when": "holding:6", "delay_s": 0.6},
+  {"wav": "CLIPS/next_cheese.wav", "mode": "next", "when": "done:1", "delay_s": 1.0}
+]
